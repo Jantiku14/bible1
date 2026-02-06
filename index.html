@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Verse Board 💖🕊️🌸</title>
+    <style>
+        /* --- Reset & Base Styles --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none; /* Prevent text selection during drag */
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', 'Arial Rounded MT Bold', Arial, sans-serif;
+            background-color: #2c2c3e; /* Soft dark charcoal */
+            background-image: radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.03) 0%, transparent 20%),
+                              radial-gradient(circle at 90% 80%, rgba(255, 255, 255, 0.03) 0%, transparent 20%);
+            color: #333;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden; /* Prevent scrolling board */
+            position: relative;
+        }
+
+        /* --- Header --- */
+        header {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            pointer-events: none; /* Let clicks pass through to board */
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 1.8rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        h1 span {
+            font-size: 1.2rem;
+            opacity: 0.8;
+        }
+
+        /* --- Controls --- */
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+
+        #add-btn {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 105, 135, 0.4);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #add-btn:hover {
+            transform: translateX(-50%) scale(1.05); /* Keep translate due to fixed positioning */
+            box-shadow: 0 6px 20px rgba(255, 105, 135, 0.6);
+        }
+
+        #add-btn:active {
+            transform: translateX(-50%) scale(0.95);
+        }
+
+        /* --- The Board --- */
+        #board {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* --- Sticky Note Styles --- */
+        .note {
+            position: absolute;
+            width: 260px;
+            min-height: 220px;
+            padding: 25px 20px 20px 20px;
+            border-radius: 4px; /* Slightly rounded */
+            box-shadow: 2px 4px 12px rgba(0, 0, 0, 0.2), 
+                        inset 0 -40px 40px -40px rgba(0,0,0,0.05); /* Fold effect hint */
+            cursor: grab;
+            transition: box-shadow 0.2s, transform 0.1s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            /* Font styling inside note */
+            font-family: 'Poppins', sans-serif;
+            line-height: 1.5;
+            font-size: 0.95rem;
+            color: #4a4a4a;
+        }
+
+        .note:active {
+            cursor: grabbing;
+        }
+
+        /* Tape/Pin Effect */
+        .note::before {
+            content: '';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 30px;
+            background-color: rgba(255, 255, 255, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            z-index: 2;
+            opacity: 0.6;
+            transform: translateX(-50%) rotate(-2deg);
+        }
+
+        /* Pastel Colors */
+        .bg-yellow { background-color: #fff7d1; }
+        .bg-pink   { background-color: #ffd1dc; }
+        .bg-blue   { background-color: #d1f2ff; }
+        .bg-green  { background-color: #d1ffc2; }
+        .bg-lavender { background-color: #e6d1ff; }
+        .bg-peach  { background-color: #ffd9c4; }
+
+        /* Note Content */
+        .verse-text {
+            flex-grow: 1;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .verse-ref {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-align: right;
+            opacity: 0.7;
+            margin-top: 10px;
+            display: block;
+        }
+
+        .emoji-icon {
+            font-size: 1.2rem;
+            position: absolute;
+            bottom: 10px;
+            left: 15px;
+            opacity: 0.8;
+        }
+
+        /* Delete Button */
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: transparent;
+            border: none;
+            color: rgba(0,0,0,0.3);
+            font-size: 1.2rem;
+            cursor: pointer;
+            z-index: 5;
+            line-height: 1;
+            padding: 5px;
+            transition: color 0.2s;
+        }
+
+        .delete-btn:hover {
+            color: #ff6b6b;
+        }
+
+        /* --- Animations --- */
+        
+        /* Entry Animation */
+        @keyframes popIn {
+            0% {
+                transform: scale(0.5) rotate(-10deg);
+                opacity: 0;
+            }
+            70% {
+                transform: scale(1.05) rotate(2deg);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) rotate(var(--rotation));
+                opacity: 1;
+            }
+        }
+
+        .note-enter {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Delete Animation */
+        @keyframes fadeOut {
+            0% {
+                transform: scale(1) rotate(var(--rotation));
+                opacity: 1;
+            }
+            100% {
+                transform: scale(0.5) rotate(10deg);
+                opacity: 0;
+            }
+        }
+
+        .note-exit {
+            animation: fadeOut 0.4s ease-out forwards;
+            pointer-events: none; /* Can't click while fading */
+        }
+
+        /* Gentle Idle Float */
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(var(--rotation)); }
+            50% { transform: translateY(-5px) rotate(calc(var(--rotation) + 1deg)); }
+        }
+
+        /* Apply float only when not dragging and entered */
+        .note:not(.note-enter):not(.is-dragging) {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        /* Dragging State */
+        .note.is-dragging {
+            box-shadow: 5px 15px 25px rgba(0,0,0,0.3);
+            z-index: 9999 !important;
+            transform: scale(1.02) rotate(0deg) !important; /* Straighten slightly while dragging */
+            transition: none; /* Remove transition for immediate follow */
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 600px) {
+            .note {
+                width: 200px;
+                min-height: 180px;
+                font-size: 0.85rem;
+            }
+            h1 { font-size: 1.4rem; }
+            #add-btn { padding: 12px 24px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Your Verse Board <br><span>💖🕊️🌸</span></h1>
+    </header>
+
+    <main id="board">
+        <!-- Notes will be injected here -->
+    </main>
+
+    <div class="controls">
+        <button id="add-btn">New Verse ✨</button>
+    </div>
+
+    <script>
+        // --- Data ---
+        const verses = [
+            "I can do all things through Christ who strengthens me. — Philippians 4:13",
+            "The Lord is my shepherd; I shall not want. — Psalm 23:1",
+            "Be strong and courageous. Do not be afraid; do not be discouraged. — Joshua 1:9",
+            "Cast all your anxiety on Him because He cares for you. — 1 Peter 5:7",
+            "For I know the plans I have for you… plans to prosper you and not to harm you. — Jeremiah 29:11",
+            "The joy of the Lord is your strength. — Nehemiah 8:10",
+            "Let all that you do be done in love. — 1 Corinthians 16:14",
+            "Trust in the Lord with all your heart and lean not on your own understanding. — Proverbs 3:5",
+            "He heals the brokenhearted and binds up their wounds. — Psalm 147:3",
+            "Be still, and know that I am God. — Psalm 46:10",
+            "Do not be anxious about anything, but in every situation, by prayer and petition, present your requests to God. — Philippians 4:6",
+            "The Lord is near to all who call on Him. — Psalm 145:18",
+            "Peace I leave with you; my peace I give you. — John 14:27",
+            "Rejoice in hope, be patient in tribulation, be constant in prayer. — Romans 12:12",
+            "Delight yourself in the Lord, and He will give you the desires of your heart. — Psalm 37:4"
+        ];
+
+        const colors = ['bg-yellow', 'bg-pink', 'bg-blue', 'bg-green', 'bg-lavender', 'bg-peach'];
+        const emojis = ['🌸', '🕊️', '✨', '☁️', '🕯️', '🌿', '🤍', '💖'];
+
+        // --- DOM Elements ---
+        const board = document.getElementById('board');
+        const addBtn = document.getElementById('add-btn');
+
+        // --- State ---
+        let highestZ = 10;
+        let draggedNote = null;
+        let offset = { x: 0, y: 0 };
+
+        // --- Helper Functions ---
+        function getRandomItem(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        // --- Core Functionality ---
+
+        function createNote() {
+            const verseText = getRandomItem(verses);
+            const colorClass = getRandomItem(colors);
+            const emoji = getRandomItem(emojis);
+            
+            // Random Position calculation (keep within bounds)
+            // Use window dimensions minus note size approx
+            const maxX = window.innerWidth - 280;
+            const maxY = window.innerHeight - 280;
+            const randomX = Math.max(20, Math.floor(Math.random() * maxX));
+            const randomY = Math.max(80, Math.floor(Math.random() * maxY));
+            
+            // Random initial rotation (-5deg to 5deg)
+            const rotation = Math.floor(Math.random() * 10) - 5;
+
+            // Create Element
+            const note = document.createElement('div');
+            note.classList.add('note', colorClass, 'note-enter');
+            
+            // Set custom properties for CSS animations
+            note.style.setProperty('--rotation', `${rotation}deg`);
+            note.style.left = `${randomX}px`;
+            note.style.top = `${randomY}px`;
+            note.style.zIndex = ++highestZ;
+
+            // Parse verse to separate text and reference
+            const parts = verseText.split('—');
+            const text = parts[0];
+            const ref = parts.length > 1 ? `— ${parts[1]}` : '';
+
+            note.innerHTML = `
+                <button class="delete-btn" title="Remove note">&times;</button>
+                <div class="verse-text">${text}</div>
+                <span class="verse-ref">${ref}</span>
+                <span class="emoji-icon">${emoji}</span>
+            `;
+
+            // Remove 'note-enter' class after animation so hover/focus states work cleanly
+            note.addEventListener('animationend', (e) => {
+                if(e.animationName === 'popIn') {
+                    note.classList.remove('note-enter');
+                }
+            });
+
+            // Add interactions
+            addDragLogic(note);
+            
+            // Delete functionality
+            const deleteBtn = note.querySelector('.delete-btn');
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation(); // Prevent drag start
+                deleteNote(note);
+            });
+
+            board.appendChild(note);
+        }
+
+        function deleteNote(noteElement) {
+            noteElement.classList.add('note-exit');
+            noteElement.addEventListener('animationend', () => {
+                if(noteElement.parentNode) {
+                    noteElement.parentNode.removeChild(noteElement);
+                }
+            });
+        }
+
+        // --- Drag & Drop Logic ---
+
+        function addDragLogic(note) {
+            // Mouse Events
+            note.addEventListener('mousedown', startDrag);
+            
+            // Touch Events (Mobile)
+            note.addEventListener('touchstart', startDrag, { passive: false });
+        }
+
+        function startDrag(e) {
+            // Ignore delete button click
+            if (e.target.classList.contains('delete-btn')) return;
+
+            draggedNote = this; // 'this' is the .note element
+            
+            // Bring to front
+            draggedNote.style.zIndex = ++highestZ;
+            
+            // Calculate offset (mouse position relative to note top-left)
+            const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+            const rect = draggedNote.getBoundingClientRect();
+
+            offset.x = clientX - rect.left;
+            offset.y = clientY - rect.top;
+
+            // Add visual state
+            draggedNote.classList.add('is-dragging');
+
+            // Attach global move/up listeners
+            if (e.type.includes('mouse')) {
+                document.addEventListener('mousemove', onDrag);
+                document.addEventListener('mouseup', endDrag);
+            } else {
+                document.addEventListener('touchmove', onDrag, { passive: false });
+                document.addEventListener('touchend', endDrag);
+            }
+        }
+
+        function onDrag(e) {
+            if (!draggedNote) return;
+
+            e.preventDefault(); // Prevent scrolling on mobile while dragging
+
+            const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            // Calculate new position
+            let newX = clientX - offset.x;
+            let newY = clientY - offset.y;
+
+            // Boundary checks (optional, but keeps notes on screen)
+            const boardRect = board.getBoundingClientRect();
+            const noteRect = draggedNote.getBoundingClientRect();
+            
+            // Allow slightly offscreen for natural feel, but don't lose it completely
+            const padding = 50; 
+            newX = Math.max(-padding, Math.min(newX, window.innerWidth - noteRect.width + padding));
+            newY = Math.max(-padding, Math.min(newY, window.innerHeight - noteRect.height + padding));
+
+            draggedNote.style.left = `${newX}px`;
+            draggedNote.style.top = `${newY}px`;
+        }
+
+        function endDrag() {
+            if (draggedNote) {
+                draggedNote.classList.remove('is-dragging');
+                draggedNote = null;
+            }
+            
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('mouseup', endDrag);
+            document.removeEventListener('touchmove', onDrag);
+            document.removeEventListener('touchend', endDrag);
+        }
+
+        // --- Initialization ---
+        addBtn.addEventListener('click', createNote);
+
+        // Add 3 initial notes for demo purposes
+        window.addEventListener('load', () => {
+            setTimeout(createNote, 100);
+            setTimeout(createNote, 300);
+            setTimeout(createNote, 500);
+        });
+
+    </script>
+</body>
+</html>
